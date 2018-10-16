@@ -56,3 +56,118 @@ ROSBridgeサーバーを指定するには、ROSIntegrationGameInstanceから継
 右クリックし、ROSIntegrationGameInstanceに基づいて新しいC ++またはBlueprintクラスを作成します
 
 ![](https://github.com/code-iai/ROSIntegration/raw/master/Documentation/ue4-setup-01.png)
+
+新しいC ++クラス/ Blueprintオブジェクトを開き、ROSBridgeSeverHostとROSBridgeServerPortの値を変更します
+
+![](https://github.com/code-iai/ROSIntegration/raw/master/Documentation/ue4-setup-02.png)
+
+プロジェクト設定>マップとモードを開き、ROSIntegrationGameInstanceではなく新しいGameInstanceオブジェクトに一致するようにGameInstanceを設定します!
+
+[](https://github.com/code-iai/ROSIntegration/raw/master/Documentation/ue4-setup-03.png)
+
+すべてを保存することを忘れないでください（Ctrl + Shift + S）
+
+場合によっては（例えばLinuxの場合）、プラグインの新しいヘッダファイルを取得するために、UE4のGenerate Project Filesアクションを呼び出す必要があるかもしれません。
+
+# C++ Topic Publish Example
+
+始めに、新しいC ++アクターを作成し、BeginPlayイベントでメッセージを1回公開することができます。 あなたの世界に置かれている任意のアクタのBeginPlay（）メソッドに次のコードを追加して、ROSへの接続が機能しているかどうかを確認します。
+
+```
+#include "ROSIntegration/Classes/RI/Topic.h"
+#include "ROSIntegration/Classes/ROSIntegrationGameInstance.h"
+#include "ROSIntegration/Public/std_msgs/String.h"
+
+// Initialize a topic
+UTopic *ExampleTopic = NewObject<UTopic>(UTopic::StaticClass());
+UROSIntegrationGameInstance* rosinst = Cast<UROSIntegrationGameInstance>(GetGameInstance());
+ExampleTopic->Init(rosinst->ROSIntegrationCore, TEXT("/example_topic"), TEXT("std_msgs/String"));
+
+// (Optional) Advertise the topic
+ExampleTopic->Advertise();
+
+// Publish a string to the topic
+TSharedPtr<ROSMessages::std_msgs::String> StringMessage(new ROSMessages::std_msgs::String("This is an example"));
+ExampleTopic->Publish(StringMessage);
+```
+
+# C++ Topic Subscribe Example
+
+```
+#include "ROSIntegration/Classes/RI/Topic.h"
+#include "ROSIntegration/Classes/ROSIntegrationGameInstance.h"
+#include "ROSIntegration/Public/std_msgs/String.h"
+
+// Initialize a topic
+UTopic *ExampleTopic = NewObject<UTopic>(UTopic::StaticClass());
+UROSIntegrationGameInstance* rosinst = Cast<UROSIntegrationGameInstance>(GetGameInstance());
+ExampleTopic->Init(rosinst->ROSIntegrationCore, TEXT("/example_topic"), TEXT("std_msgs/String"));
+
+// Create a std::function callback object
+std::function<void(TSharedPtr<FROSBaseMsg>)> SubscribeCallback = [](TSharedPtr<FROSBaseMsg> msg) -> void
+{
+    auto Concrete = StaticCastSharedPtr<ROSMessages::std_msgs::String>(msg);
+    if (Concrete.IsValid())
+    {
+        UE_LOG(LogTemp, Log, TEXT("Incoming string was: %s"), (*(Concrete->_Data)));
+    }
+    return;
+};
+
+// Subscribe to the topic
+ExampleTopic->Subscribe(SubscribeCallback);
+```
+
+# Blueprint Topic Subscribe Example
+
+Topicクラスに基づいて青写真を作成します。
+トピックを購読する。
+メッセージが到着したときに何が起こるかを定義する。
+
+![](https://github.com/code-iai/ROSIntegration/raw/master/Documentation/bp_topic-01.png)
+
+Open Level Bluprintなどのトピックを使用したい他のユーザー
+意味のある外側を持つクラスからコンストラクトオブジェクトを介して青写真をインスタンス化し、その生涯と所属を定義します。
+
+![](https://github.com/code-iai/ROSIntegration/raw/master/Documentation/bp_topic-02.png)
+
+# C++ Service Request example
+
+TODO
+
+# Supported Message Types
+
+```
+Topic Message Type	ROS to UE4	UE4 to ROS
+std_msgs/Header	✓	✓
+std_msgs/String	✓	✓
+std_msgs/Float32	✓	✓
+std_msgs/Float32MultiArray	✓	✓
+std_msgs/MultiArrayDimension	✓	✓
+std_msgs/MultiArrayLayout	✓	✓
+tf2_msgs/TFMessage	✘	✓
+geometry_msgs/Point	✓	✓
+geometry_msgs/Pose	✓	✓
+geometry_msgs/PoseStamped	✓	✓
+geometry_msgs/PoseWithCovariance	✓	✓
+geometry_msgs/Quaternion	✓	✓
+geometry_msgs/Transform	✓	✓
+geometry_msgs/TransformStamped	✓	✓
+geometry_msgs/Twist	✓	✓
+geometry_msgs/TwistWithCovariance	✓	✓
+geometry_msgs/Vector3	✓	✓
+grid_map_msgs/GridMap	✓	✓
+grid_map_msgs/GridMapInfo	✓	✓
+nav_msgs/Odometry	✓	✓
+sensor_msgs/CameraInfo	✘	✓
+sensor_msgs/Image	✘	✓
+sensor_msgs/PointCloud2	✘	✓
+sensor_msgs/RegionOfInterest	✘	✘
+Service Message Type	ROS to UE4	UE4 to ROS
+rospy_tutorials/AddTwoIntsRequest	✓	✓
+rospy_tutorials/AddTwoIntsResponse	✓	✓
+```
+
+# FAQ
+
+質問：My Topic / Serviceがクローズ/未処理になったり、Begin Playから1分後にUE4がクラッシュします。 回答：UE4のガベージコレクションに関する問題が発生する可能性があります。 クラスメンバーの属性をUPROPERTYとして宣言してください。 下記もご覧ください：https://github.com/code-iai/ROSIntegration/issues/32
